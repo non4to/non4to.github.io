@@ -1,5 +1,714 @@
 <?xml version="1.0" encoding="utf-8"?>
-<feed xmlns="http://www.w3.org/2005/Atom"><title>Felipe Nonato</title><link href="https://non4to.github.io/" rel="alternate"/><link href="https://non4to.github.io/feeds/all.atom.xml" rel="self"/><id>https://non4to.github.io/</id><updated>2026-05-13T00:00:00+09:00</updated><entry><title>Building a Custom GBA Handheld with Raspberry Pi Zero 2W</title><link href="https://non4to.github.io/fgba-project.html" rel="alternate"/><published>2026-05-13T00:00:00+09:00</published><updated>2026-05-13T00:00:00+09:00</updated><author><name>non4to</name></author><id>tag:non4to.github.io,2026-05-13:/fgba-project.html</id><summary type="html">&lt;h1&gt;Custom GBA Handheld&lt;/h1&gt;
+<feed xmlns="http://www.w3.org/2005/Atom"><title>Felipe Nonato</title><link href="https://non4to.github.io/" rel="alternate"/><link href="https://non4to.github.io/feeds/all.atom.xml" rel="self"/><id>https://non4to.github.io/</id><updated>2026-11-20T00:00:00+09:00</updated><entry><title>PocketPET - Journal 002</title><link href="https://non4to.github.io/pocketPet-project-j002.html" rel="alternate"/><published>2026-11-20T00:00:00+09:00</published><updated>2026-11-20T00:00:00+09:00</updated><author><name>non4to</name></author><id>tag:non4to.github.io,2026-11-20:/pocketPet-project-j002.html</id><summary type="html">&lt;h1&gt;PocketPet — 002 Led and first custom program&lt;/h1&gt;
+&lt;p&gt;[2026-11-20]&lt;/p&gt;
+&lt;p&gt;A couple of days off this project because I had a huge deadline to take care of. Thankfully, I manage to finish it! Even though the deadline was the focus, I had time to make a small inventory of the components and …&lt;/p&gt;</summary><content type="html">&lt;h1&gt;PocketPet — 002 Led and first custom program&lt;/h1&gt;
+&lt;p&gt;[2026-11-20]&lt;/p&gt;
+&lt;p&gt;A couple of days off this project because I had a huge deadline to take care of. Thankfully, I manage to finish it! Even though the deadline was the focus, I had time to make a small inventory of the components and tools that I have. I also soldered the ESP32-C3 terminals and brought it home. Also brought the leds, resistors and other stuff that would allow me to test things out! Specially the GPIO's. &lt;/p&gt;
+&lt;p&gt;I also brought a display from another project that I might be able to use it to test things here while the one I bought in AliExpress doesn't arrive. One thing was learned with this: I need to use the heat gun in the PCB to desolder the ground pin. I wish I learned this before, would've saved a PCB. Kind feel a bit dumb for this, should've known. Well. Learned a new thing!&lt;/p&gt;
+&lt;p&gt;The main goal for this day was to get something work with GPIO's. And why not some LEDs? They're easy to set-up and controlling them should also be easy enough, since I'd be only controlling the voltage level of the GPIO. As a side quest, I also wanted to get a button working, so I thought it'd be nice if the button alternated the leds blinking pattern.&lt;/p&gt;
+&lt;p&gt;In order to do these things I decided to use the ESP-IDF. I had five different colors of LEDs, so I decided too use one of each, each to their own GPIO:&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;LED Color&lt;/th&gt;
+&lt;th&gt;GPIO&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;RED&lt;/td&gt;
+&lt;td&gt;GPIO 3&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;YELLOW&lt;/td&gt;
+&lt;td&gt;GPIO 4&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;GREEN&lt;/td&gt;
+&lt;td&gt;GPIO 5&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;BLUE&lt;/td&gt;
+&lt;td&gt;GPIO 6&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;WHITE&lt;/td&gt;
+&lt;td&gt;GPIO 7&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;I connected each LED to a 1k Ohm resistor and then to the ground. GPIO on HIGH, LED goes on. GPIO on LOW, LEDs goes off. Doing this, I could start working on the programming part, and its where the specifics of working with the ESP32 come.&lt;/p&gt;
+&lt;p&gt;Before creating a function to setup all the start-up configuration, I wrote some definitions. &lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;pre&gt;&lt;span&gt;&lt;/span&gt;&lt;code&gt;&lt;span class="gh"&gt;#&lt;/span&gt;define L_RED 3
+&lt;span class="gh"&gt;#&lt;/span&gt;define L_YELLOW 4
+&lt;span class="gh"&gt;#&lt;/span&gt;define L_GREEN 5
+&lt;span class="gh"&gt;#&lt;/span&gt;define L_BLUE 6
+&lt;span class="gh"&gt;#&lt;/span&gt;define L_WHITE 7
+&lt;span class="gh"&gt;#&lt;/span&gt;define GPIO_OUTPUT_PINS ((1ULL &amp;lt;&amp;lt; L_RED)  | (1ULL &amp;lt;&amp;lt; L_YELLOW) | (1ULL &amp;lt;&amp;lt; L_GREEN)| (1ULL &amp;lt;&amp;lt; L_WHITE) | (1ULL &amp;lt;&amp;lt; L_BLUE))
+&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+
+&lt;p&gt;And used them when I configured the GPIO pins:&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;pre&gt;&lt;span&gt;&lt;/span&gt;&lt;code&gt;&lt;span class="nx"&gt;gpio_config_t&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nx"&gt;ledsConfigs&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="p"&gt;=&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="p"&gt;{&lt;/span&gt;
+&lt;span class="w"&gt;    &lt;/span&gt;&lt;span class="p"&gt;.&lt;/span&gt;&lt;span class="nx"&gt;mode&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="p"&gt;=&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nx"&gt;GPIO_MODE_OUTPUT&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt;&lt;span class="w"&gt;              &lt;/span&gt;&lt;span class="c1"&gt;// defines if pin is output or imput&lt;/span&gt;
+&lt;span class="w"&gt;    &lt;/span&gt;&lt;span class="p"&gt;.&lt;/span&gt;&lt;span class="nx"&gt;pull_down_en&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="p"&gt;=&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nx"&gt;GPIO_PULLDOWN_DISABLE&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="c1"&gt;// enables or disables pulldown&lt;/span&gt;
+&lt;span class="w"&gt;    &lt;/span&gt;&lt;span class="p"&gt;.&lt;/span&gt;&lt;span class="nx"&gt;pull_up_en&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="p"&gt;=&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nx"&gt;GPIO_PULLUP_DISABLE&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt;&lt;span class="w"&gt;     &lt;/span&gt;&lt;span class="c1"&gt;// enables or disables pullup&lt;/span&gt;
+&lt;span class="w"&gt;    &lt;/span&gt;&lt;span class="p"&gt;.&lt;/span&gt;&lt;span class="nx"&gt;intr_type&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="p"&gt;=&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nx"&gt;GPIO_INTR_DISABLE&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt;&lt;span class="w"&gt;        &lt;/span&gt;&lt;span class="c1"&gt;// defines the type of interruption (disabled)&lt;/span&gt;
+&lt;span class="w"&gt;    &lt;/span&gt;&lt;span class="p"&gt;.&lt;/span&gt;&lt;span class="nx"&gt;pin_bit_mask&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="p"&gt;=&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nx"&gt;GPIO_OUTPUT_PINS&lt;/span&gt;&lt;span class="w"&gt;       &lt;/span&gt;&lt;span class="c1"&gt;// which pins are to receive this configuration&lt;/span&gt;
+&lt;span class="p"&gt;};&lt;/span&gt;
+&lt;span class="nx"&gt;gpio_config&lt;/span&gt;&lt;span class="p"&gt;(&lt;/span&gt;&lt;span class="o"&gt;&amp;amp;&lt;/span&gt;&lt;span class="nx"&gt;ledsConfigs&lt;/span&gt;&lt;span class="p"&gt;);&lt;/span&gt;
+&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+
+&lt;p&gt;The documentation link for this function is &lt;a href="https://docs.espressif.com/projects/esp-idf/en/stable/esp32c3/api-reference/peripherals/gpio.html#_CPPv411gpio_configPK13gpio_config_t"&gt;here&lt;/a&gt;. The inputs and what they are can be seen there! &lt;/p&gt;
+&lt;p&gt;The GPIO_OUTPUT_PINS definition uses this bit-mask. [1ULL &amp;lt;&amp;lt; L_RED] -&amp;gt; This shifts bits to the correct chosen position. After starting up, I initialize all LEDs in LOW.&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;pre&gt;&lt;span&gt;&lt;/span&gt;&lt;code&gt;gpio_set_level(L_RED, 0);
+gpio_set_level(L_YELLOW, 0);
+gpio_set_level(L_GREEN, 0);
+gpio_set_level(L_WHITE, 0);
+gpio_set_level(L_BLUE, 0);
+&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+
+&lt;p&gt;Then, since I wanted to organize the patterns, I decided to create a function that received as inputs the desired output in an order. This way I could call this function and now having to write 5 lines every time I wanted to change the pattern. &lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;pre&gt;&lt;span&gt;&lt;/span&gt;&lt;code&gt;void set_leds(int red, int yellow, int green, int blue, int white) {
+    gpio_set_level(L_RED, red);
+    gpio_set_level(L_YELLOW, yellow);
+    gpio_set_level(L_GREEN, green);
+    gpio_set_level(L_BLUE, blue);
+    gpio_set_level(L_WHITE, white);
+}
+&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+
+&lt;p&gt;So if I sent this:&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;pre&gt;&lt;span&gt;&lt;/span&gt;&lt;code&gt;set_leds(1,0,0,0,0);
+&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+
+&lt;p&gt;Only the red LED would light up! Nice. Now creating new patterns. Here I admit. I went "brute-forcy". I wanted to play by creating different patterns for testing (And I did, you only see the final ones! XD) So I didn't worry to much about the efficiency of this functions. The main idea here is to encapsulate a whole pattern. And the first one I called "running light":&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;pre&gt;&lt;span&gt;&lt;/span&gt;&lt;code&gt;void pattern1(Button *b) {
+    set_leds(1,0,0,0,0);
+    if (wait_and_verify(200, b)) return;
+
+    set_leds(0,1,0,0,0);
+    if (wait_and_verify(200, b)) return;
+
+    set_leds(0,0,1,0,0);
+    if (wait_and_verify(200, b)) return;
+
+    set_leds(0,0,0,1,0);
+    if (wait_and_verify(200, b)) return;
+
+    set_leds(0,0,0,0,1);
+    if (wait_and_verify(200, b)) return;
+}
+&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+
+&lt;p&gt;The second one is "blink everyone":&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;pre&gt;&lt;span&gt;&lt;/span&gt;&lt;code&gt;    void pattern2(Button *b) {
+    set_leds(1,1,1,1,1);
+    if (wait_and_verify(350, b)) return;
+
+    set_leds(0,0,0,0,0);
+    if (wait_and_verify(350, b)) return;
+}
+&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+
+&lt;p&gt;And the third one is "onda!" which is 'wave' in portuguese:&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;pre&gt;&lt;span&gt;&lt;/span&gt;&lt;code&gt;void pattern3(Button *b) {
+    set_leds(1,0,0,0,1);
+    if (wait_and_verify(200, b)) return;
+    set_leds(0,0,1,1,0);
+    if (wait_and_verify(200, b)) return;
+    set_leds(1,0,0,0,1);
+    if (wait_and_verify(200, b)) return;
+    set_leds(0,0,1,1,0);
+    if (wait_and_verify(200, b)) return;
+
+    set_leds(0,1,0,0,0);
+    if (wait_and_verify(200, b)) return;
+    set_leds(0,0,0,0,0);
+    if (wait_and_verify(200, b)) return;
+    set_leds(0,1,0,0,0);
+    if (wait_and_verify(200, b)) return;
+    set_leds(0,0,0,0,0);
+    if (wait_and_verify(200, b)) return;
+
+    set_leds(0,0,1,0,1);
+    if (wait_and_verify(200, b)) return;
+    set_leds(1,0,0,1,0);
+    if (wait_and_verify(200, b)) return;
+    set_leds(0,0,1,0,1);
+    if (wait_and_verify(200, b)) return;
+    set_leds(1,0,0,1,0);
+    if (wait_and_verify(200, b)) return;
+
+    set_leds(0,1,0,0,0);
+    if (wait_and_verify(200, b)) return;
+    set_leds(1,0,1,1,1);
+    if (wait_and_verify(200, b)) return;
+    set_leds(0,1,0,0,0);
+    if (wait_and_verify(200, b)) return;
+    set_leds(1,0,1,1,1);
+    if (wait_and_verify(200, b)) return;
+    set_leds(0,0,0,0,0);
+    if (wait_and_verify(200, b)) return;
+
+}
+&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+
+&lt;p&gt;Notice that the thing that repeats inside each pattern are the functions they use: set_leds() and wait_and_verify(), which is another function I made and let's talk about why.&lt;/p&gt;
+&lt;p&gt;First, I was using vTaskDelay() (&lt;a href="https://docs.espressif.com/projects/esp-idf/en/stable/esp32c3/api-reference/system/freertos_idf.html#_CPPv410vTaskDelayK10TickType_t"&gt;click for reference&lt;/a&gt;) to create the delay between LEDs. The combination of pdMS_TO_TICKS() with vTaskDelay() allowed me to create something that would make the system wait X amount of milliseconds to led the LED ON before changing the state. There was a problem with the button though: The way things were programmed, the button would only be verified after a pattern ended, never during it. Before I talk about this problem exactly, let me show how the button was programmed.&lt;/p&gt;
+&lt;p&gt;This is goes inside the setup function I mentioned before. Here I decided to use a pull-up button. So when the button is NOT pressed, the GPIO is HIGH. When it is pressed, the GPIO is LOW. Another important configuration is the use of `HIGH-LOW' transition interruption. That is, I wanted to detect when the button was pressed, in other words, when the signal in the GPIO went from HIGH to LOW.&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;pre&gt;&lt;span&gt;&lt;/span&gt;&lt;code&gt;&lt;span class="nx"&gt;gpio_config_t&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nx"&gt;buttonConfigs&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="p"&gt;=&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="p"&gt;{&lt;/span&gt;
+&lt;span class="w"&gt;    &lt;/span&gt;&lt;span class="p"&gt;.&lt;/span&gt;&lt;span class="nx"&gt;mode&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="p"&gt;=&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nx"&gt;GPIO_MODE_INPUT&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt;
+&lt;span class="w"&gt;    &lt;/span&gt;&lt;span class="p"&gt;.&lt;/span&gt;&lt;span class="nx"&gt;pull_down_en&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="p"&gt;=&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nx"&gt;GPIO_PULLDOWN_DISABLE&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt;
+&lt;span class="w"&gt;    &lt;/span&gt;&lt;span class="p"&gt;.&lt;/span&gt;&lt;span class="nx"&gt;pull_up_en&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="p"&gt;=&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nx"&gt;GPIO_PULLUP_ENABLE&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt;
+&lt;span class="w"&gt;    &lt;/span&gt;&lt;span class="p"&gt;.&lt;/span&gt;&lt;span class="nx"&gt;intr_type&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="p"&gt;=&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nx"&gt;GPIO_INTR_NEGEDGE&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt;
+&lt;span class="w"&gt;    &lt;/span&gt;&lt;span class="p"&gt;.&lt;/span&gt;&lt;span class="nx"&gt;pin_bit_mask&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="p"&gt;=&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nx"&gt;GPIO_INPUT_PINS&lt;/span&gt;
+&lt;span class="p"&gt;};&lt;/span&gt;
+&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+
+&lt;p&gt;Ok. So I was talking about how it was bad that I was checking the button only in-between whole pattern executions. If you were fast enough (or the pattern was long enough) and you pressed the button during the pattern execution, nothing would happen. The signal would need to be LOW in that moment the button is checked. And how to solve this? That's where interruption comes!&lt;/p&gt;
+&lt;p&gt;An interrupt is a mechanism that signals the CPU when an event requires attention. Instead of continuously checking whether something happened, the CPU can execute its normal program and respond when an interrupt occurs. When an interrupt is handled, the CPU temporarily suspends the current execution, saves the context needed to resume it, and executes a specific function called an Interrupt Service Routine (ISR). After the ISR finishes, normal execution resumes.&lt;/p&gt;
+&lt;p&gt;This is exactly what we needed for the button: we could register a button press even while a LED pattern was being executed. To use the interruption an handler on the GPIO needs to be assigned:&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;pre&gt;&lt;span&gt;&lt;/span&gt;&lt;code&gt;gpio_install_isr_service(0);
+gpio_isr_handler_add(BUTTON, button_isr_handler, NULL);
+&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+
+&lt;p&gt;You can check the the documentation &lt;a href="https://docs.espressif.com/projects/esp-idf/en/stable/esp32c3/api-reference/peripherals/gpio.html#_CPPv424gpio_install_isr_servicei"&gt;here&lt;/a&gt;, and &lt;a href="https://docs.espressif.com/projects/esp-idf/en/stable/esp32c3/api-reference/peripherals/gpio.html#_CPPv420gpio_isr_handler_add10gpio_num_t10gpio_isr_tPv"&gt;here&lt;/a&gt;
+And, of course, the function that is called when it happens!&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;pre&gt;&lt;span&gt;&lt;/span&gt;&lt;code&gt;&lt;span class="nt"&gt;static&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;void&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;IRAM_ATTR&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;button_isr_handler&lt;/span&gt;&lt;span class="o"&gt;(&lt;/span&gt;&lt;span class="nt"&gt;void&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="o"&gt;*&lt;/span&gt;&lt;span class="nt"&gt;arg&lt;/span&gt;&lt;span class="o"&gt;)&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="o"&gt;//&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;IRAM_ATTR&lt;/span&gt;&lt;span class="o"&gt;:&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;where&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;the&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;interruption&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;is&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;to&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;be&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;saved&lt;/span&gt;
+&lt;span class="p"&gt;{&lt;/span&gt;
+&lt;span class="w"&gt;    &lt;/span&gt;&lt;span class="err"&gt;b.event&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="err"&gt;=&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="err"&gt;1&lt;/span&gt;&lt;span class="p"&gt;;&lt;/span&gt;
+&lt;span class="w"&gt;    &lt;/span&gt;&lt;span class="err"&gt;b.buttonInterruptTime&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="err"&gt;=&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="err"&gt;esp_timer_get_time()&lt;/span&gt;&lt;span class="p"&gt;;&lt;/span&gt;
+&lt;span class="p"&gt;}&lt;/span&gt;
+&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+
+&lt;p&gt;&lt;em&gt;Review from the future: I came back to this later because a lot of this code was alien to me. So I did some research, re-read documentation and looked for other sources. &lt;a href="https://docs.espressif.com/projects/esp-idf/en/stable/esp32c3/api-reference/peripherals/gpio.html"&gt;here&lt;/a&gt; in the 'gpio_isr_handler_add' part, its said that I wouldn't need to declare IRAM_ATTR anymore unless I used other options to declare the ISR service (RAM flags), which I didn't. So I didn't need it, but having it doesn't break it.&lt;/em&gt;&lt;/p&gt;
+&lt;p&gt;What's the interruption doing here? It's activating a flag in our button-struct. That 1 means we got an event! The button was pressed! And we also grab the time it happened, we're going to use it!    &lt;/p&gt;
+&lt;p&gt;After this, we got this behavior: Now we know if the button is pressed at any moment of the program execution. But that doesn't mean that the current pattern is going to be automatically canceled, we still need to change the state. The interruption here was used to detect the button anytime.&lt;/p&gt;
+&lt;p&gt;Actually, talking about the button, we need to talk about the debounce. It was the first thing I thought when I decided to put a button. But with the interruption, how was I going to implement it? To organize things, I made a struct to create a 'button object' and initialized it.&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;pre&gt;&lt;span&gt;&lt;/span&gt;&lt;code&gt;&lt;span class="nx"&gt;typedef&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nx"&gt;struct&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nx"&gt;Button&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="p"&gt;{&lt;/span&gt;
+&lt;span class="w"&gt;    &lt;/span&gt;&lt;span class="nx"&gt;int&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nx"&gt;pin&lt;/span&gt;&lt;span class="p"&gt;;&lt;/span&gt;&lt;span class="w"&gt;     &lt;/span&gt;&lt;span class="c1"&gt;// pin associated to the button&lt;/span&gt;
+&lt;span class="w"&gt;    &lt;/span&gt;&lt;span class="nx"&gt;volatile&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nx"&gt;int&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nx"&gt;event&lt;/span&gt;&lt;span class="p"&gt;;&lt;/span&gt;&lt;span class="w"&gt;   &lt;/span&gt;&lt;span class="c1"&gt;// if an event happened and was not dealt with&lt;/span&gt;
+&lt;span class="w"&gt;    &lt;/span&gt;&lt;span class="nx"&gt;float&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nx"&gt;debounceDelay&lt;/span&gt;&lt;span class="p"&gt;;&lt;/span&gt;&lt;span class="w"&gt;   &lt;/span&gt;&lt;span class="c1"&gt;// minimum delay to validade the event&lt;/span&gt;
+&lt;span class="w"&gt;    &lt;/span&gt;&lt;span class="nx"&gt;volatile&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nx"&gt;int64_t&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nx"&gt;buttonInterruptTime&lt;/span&gt;&lt;span class="p"&gt;;&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="c1"&gt;// time of the last interruption&lt;/span&gt;
+&lt;span class="p"&gt;}&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nx"&gt;Button&lt;/span&gt;&lt;span class="p"&gt;;&lt;/span&gt;
+
+&lt;span class="nx"&gt;Button&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nx"&gt;b&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="p"&gt;=&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="p"&gt;{&lt;/span&gt;
+&lt;span class="w"&gt;    &lt;/span&gt;&lt;span class="p"&gt;.&lt;/span&gt;&lt;span class="nx"&gt;pin&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="p"&gt;=&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nx"&gt;BUTTON&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt;
+&lt;span class="w"&gt;    &lt;/span&gt;&lt;span class="p"&gt;.&lt;/span&gt;&lt;span class="nx"&gt;event&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="p"&gt;=&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="mi"&gt;0&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt;
+&lt;span class="w"&gt;    &lt;/span&gt;&lt;span class="p"&gt;.&lt;/span&gt;&lt;span class="nx"&gt;debounceDelay&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="p"&gt;=&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="mi"&gt;50000&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt;&lt;span class="w"&gt;   &lt;/span&gt;&lt;span class="c1"&gt;// 50ms&lt;/span&gt;
+&lt;span class="w"&gt;    &lt;/span&gt;&lt;span class="p"&gt;.&lt;/span&gt;&lt;span class="nx"&gt;buttonInterruptTime&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="p"&gt;=&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="mi"&gt;0&lt;/span&gt;
+&lt;span class="p"&gt;};&lt;/span&gt;
+&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+
+&lt;p&gt;&lt;em&gt;Review from the future: During my studies I found &lt;a href="https://engs28book.thayer.dartmouth.edu/engs28-embedded-systems"&gt;this book&lt;/a&gt;. Reading &lt;a href="https://engs28book.thayer.dartmouth.edu/subsec-timers-ref-isr"&gt;this part&lt;/a&gt; made me discover that I should declare variables that are shared between ISR and main as volatile. That is why the key word is here but you might not see it in the code. (I already freed the space on the breadboard for the next step of the project) Nevertheless, this is enough just because I'm not doing anything complex with interruptions. From what I read, I need to think on using lines and put more thought on how to use ISRs. For what I'm doing NOW this is enough, but I expect to study IST again in a more deeper way in later steps of the project.&lt;/em&gt;&lt;/p&gt;
+&lt;p&gt;And then, the implementation of the debounce:&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;pre&gt;&lt;span&gt;&lt;/span&gt;&lt;code&gt;int button_pressed(Button *b) {
+    if ((b-&amp;gt;event == 1) &amp;amp;&amp;amp;
+        ((esp_timer_get_time() - b-&amp;gt;buttonInterruptTime) &amp;gt; b-&amp;gt;debounceDelay)) {
+        b-&amp;gt;event = 0;
+        if (gpio_get_level(b-&amp;gt;pin) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+
+&lt;p&gt;Two main verifications in this function: 
+- Is there a registered event and enough time went since the last interruption?
+- Is the button still pressed? (Pull-up! So button pressed = LOW!)&lt;/p&gt;
+&lt;p&gt;This second verification is the 'debounce'. It waits for 50 ms after the interruption and then checks whether the button is still pressed. This helps us filter out the short electrical fluctuations caused by mechanical bouncing.&lt;/p&gt;
+&lt;p&gt;Now the problem is: How do we interrupt the execution of a pattern? We already know when the button is pressed. We turn on the button flag, but we still do not change which pattern is being executed. To solve this problem, this function was created:&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;pre&gt;&lt;span&gt;&lt;/span&gt;&lt;code&gt;int wait_and_verify(float time2wait, Button *b) {
+    int step = 5;
+
+    for (int i = 0; i &amp;lt; time2wait; i += step) {
+        vTaskDelay(pdMS_TO_TICKS(step));
+
+        if (button_pressed(b) == 1) {
+            currentPattern = change_pattern(currentPattern);
+            return 1;
+        }
+    }
+
+    return 0;
+}
+&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+
+&lt;p&gt;This function transforms an interval into very small ones. Instead of waiting for the entire interval at once, the function breaks it into smaller 5 ms intervals. After each interval, it checks whether a valid button press has occurred. If it was, it uses another function to change the pattern accordingly. Also, the output of 'wait_and_verify' function acts as a signal: returns 1 if the button was pressed and the current pattern should stop being executed, returns 0 if the button was not pressed and the pattern should continue.&lt;/p&gt;
+&lt;p&gt;I feel like this could be done better, but this way was easier to see how the program works. So I decided to leave it like this for now.&lt;/p&gt;
+&lt;p&gt;The function that changes the pattern is simples. It just checks whether the last pattern was reached or not. Since every button press just goes to the next pattern, something to return to the first one was needed:&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;pre&gt;&lt;span&gt;&lt;/span&gt;&lt;code&gt;int change_pattern(int currentPattern) {
+    currentPattern++;
+
+    if (currentPattern &amp;gt; 3) {
+        currentPattern = 1;
+    }
+
+    return currentPattern;
+}
+&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+
+&lt;p&gt;And last, but not least important, the main loop:&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;pre&gt;&lt;span&gt;&lt;/span&gt;&lt;code&gt;&lt;span class="nt"&gt;void&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;app_main&lt;/span&gt;&lt;span class="o"&gt;(&lt;/span&gt;&lt;span class="nt"&gt;void&lt;/span&gt;&lt;span class="o"&gt;)&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="p"&gt;{&lt;/span&gt;
+&lt;span class="w"&gt;    &lt;/span&gt;&lt;span class="err"&gt;setup_config()&lt;/span&gt;&lt;span class="p"&gt;;&lt;/span&gt;
+
+&lt;span class="w"&gt;    &lt;/span&gt;&lt;span class="err"&gt;while&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="err"&gt;(1)&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="err"&gt;{&lt;/span&gt;
+&lt;span class="w"&gt;        &lt;/span&gt;&lt;span class="err"&gt;switch&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="err"&gt;(currentPattern)&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="err"&gt;{&lt;/span&gt;
+&lt;span class="w"&gt;            &lt;/span&gt;&lt;span class="err"&gt;case&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="err"&gt;1:&lt;/span&gt;
+&lt;span class="w"&gt;                &lt;/span&gt;&lt;span class="err"&gt;pattern1(&amp;amp;b)&lt;/span&gt;&lt;span class="p"&gt;;&lt;/span&gt;
+&lt;span class="w"&gt;                &lt;/span&gt;&lt;span class="err"&gt;break&lt;/span&gt;&lt;span class="p"&gt;;&lt;/span&gt;
+
+&lt;span class="w"&gt;            &lt;/span&gt;&lt;span class="err"&gt;case&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="err"&gt;2:&lt;/span&gt;
+&lt;span class="w"&gt;                &lt;/span&gt;&lt;span class="err"&gt;pattern2(&amp;amp;b)&lt;/span&gt;&lt;span class="p"&gt;;&lt;/span&gt;
+&lt;span class="w"&gt;                &lt;/span&gt;&lt;span class="err"&gt;break&lt;/span&gt;&lt;span class="p"&gt;;&lt;/span&gt;
+
+&lt;span class="w"&gt;            &lt;/span&gt;&lt;span class="err"&gt;case&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="err"&gt;3:&lt;/span&gt;
+&lt;span class="w"&gt;                &lt;/span&gt;&lt;span class="err"&gt;pattern3(&amp;amp;b)&lt;/span&gt;&lt;span class="p"&gt;;&lt;/span&gt;
+&lt;span class="w"&gt;                &lt;/span&gt;&lt;span class="err"&gt;break&lt;/span&gt;&lt;span class="p"&gt;;&lt;/span&gt;
+&lt;span class="w"&gt;        &lt;/span&gt;&lt;span class="p"&gt;}&lt;/span&gt;
+&lt;span class="w"&gt;    &lt;/span&gt;&lt;span class="err"&gt;}&lt;/span&gt;
+&lt;span class="err"&gt;}&lt;/span&gt;
+&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+
+&lt;p&gt;The veredict? It's a mess! But it works and it's my initial mess. I got a lot used to create object and classes when learning to programming with Python and also in my earlier gaming projects in LUA. Maybe I could've used more here, but in the end I made the button structure with this in mind. There is still a lot more to take into account, but the goal at first was to just make the LEDs blink and I got to add patterns, a button, pullup, pulldown, and somewhat an interruption. &lt;/p&gt;
+&lt;p&gt;An interrupt does not automatically change the behavior of the application. It only provides a mechanism to respond to an event. The application still needs to decide what to do with that event. In our case, the ISR registers the button press, while the main task validates it, updates the current pattern, and stops the previous pattern.&lt;/p&gt;
+&lt;p align="center"&gt;
+  &lt;a href="https://www.youtube.com/watch?v=m2w2THHmeB8"&gt;
+    &lt;img src="https://img.youtube.com/vi/m2w2THHmeB8/hqdefault.jpg" alt="Led Party - ESP32-C3" width="480" /&gt;
+  &lt;/a&gt;
+  &lt;br /&gt;
+  &lt;em&gt;Demo: Led Party - ESP32-C3 (click to watch! :D)&lt;/em&gt;
+&lt;/p&gt;</content><category term="Project"/><category term="Hardware"/><category term="VirtualPet"/><category term="Project"/></entry><entry><title>PocketPET - Journal 001</title><link href="https://non4to.github.io/pocketPet-project-j001.html" rel="alternate"/><published>2026-11-07T00:00:00+09:00</published><updated>2026-11-07T00:00:00+09:00</updated><author><name>non4to</name></author><id>tag:non4to.github.io,2026-11-07:/pocketPet-project-j001.html</id><summary type="html">&lt;h1&gt;PocketPet — 001 Pins and First Steps&lt;/h1&gt;
+&lt;p&gt;[2026-11-07]&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Wiki&lt;/strong&gt;: https://wiki.seeedstudio.com/XIAO_ESP32C3_Getting_Started/&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;ESP32-C3 info&lt;/strong&gt;: https://documentation.espressif.com/esp32-c3_technical_reference_manual_en.pdf&lt;/p&gt;
+&lt;p&gt;&lt;img alt="alt text" src="image.png"&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img alt="alt text" src="image-1.png"&gt;&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th style="text-align: left;"&gt;XIAO Pin&lt;/th&gt;
+&lt;th style="text-align: left;"&gt;Function&lt;/th&gt;
+&lt;th style="text-align: left;"&gt;Chip Pin&lt;/th&gt;
+&lt;th style="text-align: left;"&gt;Alternate Functions&lt;/th&gt;
+&lt;th style="text-align: left;"&gt;Description&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td style="text-align: left;"&gt;&lt;strong&gt;5V&lt;/strong&gt;&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;VBUS&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;Power Input/Output&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td style="text-align: left;"&gt;&lt;strong&gt;GND&lt;/strong&gt;&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;Ground&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td style="text-align: left;"&gt;&lt;strong&gt;3V3&lt;/strong&gt;&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;3V3_OUT&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;Power Output&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td style="text-align: left;"&gt;&lt;strong&gt;D0&lt;/strong&gt;&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;Analog&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;GPIO2&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;ADC1_CH2&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;GPIO, ADC&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td style="text-align: left;"&gt;&lt;strong&gt;D1&lt;/strong&gt;&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;Analog&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;GPIO3&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;ADC1_CH3 …&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;</summary><content type="html">&lt;h1&gt;PocketPet — 001 Pins and First Steps&lt;/h1&gt;
+&lt;p&gt;[2026-11-07]&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Wiki&lt;/strong&gt;: https://wiki.seeedstudio.com/XIAO_ESP32C3_Getting_Started/&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;ESP32-C3 info&lt;/strong&gt;: https://documentation.espressif.com/esp32-c3_technical_reference_manual_en.pdf&lt;/p&gt;
+&lt;p&gt;&lt;img alt="alt text" src="image.png"&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img alt="alt text" src="image-1.png"&gt;&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th style="text-align: left;"&gt;XIAO Pin&lt;/th&gt;
+&lt;th style="text-align: left;"&gt;Function&lt;/th&gt;
+&lt;th style="text-align: left;"&gt;Chip Pin&lt;/th&gt;
+&lt;th style="text-align: left;"&gt;Alternate Functions&lt;/th&gt;
+&lt;th style="text-align: left;"&gt;Description&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td style="text-align: left;"&gt;&lt;strong&gt;5V&lt;/strong&gt;&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;VBUS&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;Power Input/Output&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td style="text-align: left;"&gt;&lt;strong&gt;GND&lt;/strong&gt;&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;Ground&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td style="text-align: left;"&gt;&lt;strong&gt;3V3&lt;/strong&gt;&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;3V3_OUT&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;Power Output&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td style="text-align: left;"&gt;&lt;strong&gt;D0&lt;/strong&gt;&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;Analog&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;GPIO2&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;ADC1_CH2&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;GPIO, ADC&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td style="text-align: left;"&gt;&lt;strong&gt;D1&lt;/strong&gt;&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;Analog&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;GPIO3&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;ADC1_CH3&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;GPIO, ADC&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td style="text-align: left;"&gt;&lt;strong&gt;D2&lt;/strong&gt;&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;Analog&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;GPIO4&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;ADC1_CH4, FSPIHD, MTMS&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;GPIO, ADC&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td style="text-align: left;"&gt;&lt;strong&gt;D3&lt;/strong&gt;&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;Analog&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;GPIO5&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;ADC2_CH0, FSPIWP, MTDI&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;GPIO, ADC&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td style="text-align: left;"&gt;&lt;strong&gt;D4&lt;/strong&gt;&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;SDA&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;GPIO6&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;FSPICLK, MTCK&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;GPIO, I2C Data&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td style="text-align: left;"&gt;&lt;strong&gt;D5&lt;/strong&gt;&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;SCL&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;GPIO7&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;FSPID, MTDO&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;GPIO, I2C Clock&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td style="text-align: left;"&gt;&lt;strong&gt;D6&lt;/strong&gt;&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;TX&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;GPIO21&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;U0TXD&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;GPIO, UART Transmit&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td style="text-align: left;"&gt;&lt;strong&gt;D7&lt;/strong&gt;&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;RX&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;GPIO20&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;U0RXD&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;GPIO, UART Receive&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td style="text-align: left;"&gt;&lt;strong&gt;D8&lt;/strong&gt;&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;SCK&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;GPIO8&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;GPIO, SPI Clock&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td style="text-align: left;"&gt;&lt;strong&gt;D9&lt;/strong&gt;&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;MISO&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;GPIO9&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;GPIO, SPI Data&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td style="text-align: left;"&gt;&lt;strong&gt;D10&lt;/strong&gt;&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;MOSI&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;GPIO10&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;FSPICS0&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;GPIO, SPI Data&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;MTDO&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;GPIO7&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;JTAG&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;MTDI&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;GPIO5&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;JTAG, ADC&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;MTCK&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;GPIO6&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;JTAG, ADC&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;MTMS&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;GPIO4&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;JTAG, ADC&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;Reset&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;CHIP_EN&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;EN&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;Boot&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;GPIO9&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;Enter Boot Mode&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;U.FL-R-SMT1&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;LNA_IN&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;UFL antenna&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;Light&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;VCC_3V3&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;-&lt;/td&gt;
+&lt;td style="text-align: left;"&gt;CHG-LED&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;h2&gt;Strapping pins&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Pins that are used to control the chip while it is booting or reseting. After the reset is released, these pins work as normal pins.&lt;/li&gt;
+&lt;li&gt;The values of these pins determine the boot mode.&lt;/li&gt;
+&lt;li&gt;GPIO2 / GPIO8 / GPIO9 (Internal Pull-up)&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Creating first project&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Installed EXPRESSIF-IDF through their website: https://dl.espressif.com/dl/eim/&lt;/li&gt;
+&lt;li&gt;Installed EXPRESSIF extension to vscode and created first project: Hello World. (Can't light LEDs now 'cause I left all my components in the lab...)&lt;/li&gt;
+&lt;li&gt;The structure created has a main folder with the program inside written in C.&lt;/li&gt;
+&lt;li&gt;It uses CMakeLists: Configurations about how to build the project&lt;/li&gt;
+&lt;li&gt;It has a python script to automate testing.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;Compiling first project.&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;
+&lt;p&gt;CTRL + SHIFT + P -&amp;gt; ESP-IDF Build Your Project
+&lt;img alt="alt text" src="image-2.png"&gt;&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Building is the process of transforming the project into archives that are executable by the microcontroller.&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;My computer has a different architeture than ESP32-C3. For this reason, I can't just use my computer's compiler to compile the program. The instructions are different! &lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;ESP32-C3:&lt;/strong&gt; RISC-V &lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;My Computer:&lt;/strong&gt; x86_64&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;li&gt;The function 'void app_main(void)' is called after start-up procedures. This function is the entry one of the application.&lt;ul&gt;
+&lt;li&gt;ESP32 is turned on -&amp;gt; Bootloader -&amp;gt; app_main()&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;li&gt;CTRL + SHIFT + P -&amp;gt; ESP-IDF Flash Your Project&lt;/li&gt;
+&lt;li&gt;CTRL + SHIFT + P -&amp;gt; ESP-IDF Monitor Device&lt;/li&gt;
+&lt;li&gt;Success! The program is being executed in a loop!&lt;/li&gt;
+&lt;/ul&gt;
+&lt;div class="highlight"&gt;&lt;pre&gt;&lt;span&gt;&lt;/span&gt;&lt;code&gt;Hello world!
+This is esp32c3 chip with 1 CPU core(s), WiFi/BLE, silicon revision v0.4, 2MB external flash
+Minimum free heap size: 339388 bytes
+Restarting in 10 seconds...
+Restarting in 9 seconds...
+Restarting in 8 seconds...
+Restarting in 7 seconds...
+Restarting in 6 seconds...
+Restarting in 5 seconds...
+Restarting in 4 seconds...
+Restarting in 3 seconds...
+Restarting in 2 seconds...
+Restarting in 1 seconds...
+Restarting in 0 seconds...
+&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+
+&lt;ul&gt;
+&lt;li&gt;2MB of Flash? Shouldn't be 4MB?&lt;ul&gt;
+&lt;li&gt;CTRL + SHIFT + P -&amp;gt; ESP-IDF: SDK Configuration Editor (Menuconfig)&lt;/li&gt;
+&lt;li&gt;Serial flasher config -&amp;gt; Flash size -&amp;gt; Set to 4mb&lt;/li&gt;
+&lt;li&gt;Build, and flash again.&lt;/li&gt;
+&lt;li&gt;Success! Hello world worked!&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h4&gt;Memories&lt;/h4&gt;
+&lt;ul&gt;
+&lt;li&gt;ROM (Read-Only Memory)&lt;/li&gt;
+&lt;li&gt;PROM (Programmable Read-Only Memory)&lt;/li&gt;
+&lt;li&gt;EPROM (Erasable Programmable Read-Only Memory)&lt;/li&gt;
+&lt;li&gt;EEPROM (Electrically Erasable Programmable Read-Only Memory)&lt;/li&gt;
+&lt;li&gt;Flash &lt;ul&gt;
+&lt;li&gt;Used to save persistent data, like configurations, histories or states.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;li&gt;RAM (Random Access Memory)&lt;/li&gt;
+&lt;li&gt;SRAM (Static Random Access Memory)&lt;ul&gt;
+&lt;li&gt;Used to save things that are being used during executions, like variables, current state, buffers and etc.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;li&gt;DRAM (Dynamic Random Access Memory)&lt;/li&gt;
+&lt;/ul&gt;</content><category term="Project"/><category term="Hardware"/><category term="VirtualPet"/><category term="Project"/></entry><entry><title>PocketPET - Journal 000</title><link href="https://non4to.github.io/pocketPet-project-j000.html" rel="alternate"/><published>2026-11-06T00:00:00+09:00</published><updated>2026-11-06T00:00:00+09:00</updated><author><name>non4to</name></author><id>tag:non4to.github.io,2026-11-06:/pocketPet-project-j000.html</id><summary type="html">&lt;h1&gt;PocketPet — Embedded Virtual Pet&lt;/h1&gt;
+&lt;p&gt;&lt;strong&gt;A virtual pet device developed from the ground up using C and the ESP32-C3.&lt;/strong&gt;
+&lt;a href="https://github.com/non4to/PocketPet"&gt;github.com/non4to/PocketPet&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;PocketPet is a personal embedded systems project focused on building an interactive virtual pet that responds to user input and its physical environment.&lt;/p&gt;
+&lt;p&gt;The goal is to develop …&lt;/p&gt;</summary><content type="html">&lt;h1&gt;PocketPet — Embedded Virtual Pet&lt;/h1&gt;
+&lt;p&gt;&lt;strong&gt;A virtual pet device developed from the ground up using C and the ESP32-C3.&lt;/strong&gt;
+&lt;a href="https://github.com/non4to/PocketPet"&gt;github.com/non4to/PocketPet&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;PocketPet is a personal embedded systems project focused on building an interactive virtual pet that responds to user input and its physical environment.&lt;/p&gt;
+&lt;p&gt;The goal is to develop a virtual creature with autonomous behaviors, needs, persistent state, and environmental awareness, all running on a ESP32-C3!&lt;/p&gt;
+&lt;h2&gt;Project Vision&lt;/h2&gt;
+&lt;p&gt;The end goal will feature:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Interactive Virtual Pet:&lt;/strong&gt; A creature with needs, behavioral states, and autonomous activities.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Graphical Interface:&lt;/strong&gt; A custom graphics implementation running on an ST7735S TFT display.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Physical Interaction:&lt;/strong&gt; A button interface for interacting with the virtual creature.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Environmental Awareness:&lt;/strong&gt; A BME280 sensor providing temperature, humidity, and atmospheric pressure measurements.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Persistent State:&lt;/strong&gt; Non-volatile storage to preserve the creature's state across power cycles.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Standalone Operation:&lt;/strong&gt; Battery-powered operation without requiring a permanent connection to a computer.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Hardware&lt;/h2&gt;
+&lt;p&gt;The project is built around the following components:&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;Component&lt;/th&gt;
+&lt;th&gt;Purpose&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;Seeed Studio XIAO ESP32-C3&lt;/td&gt;
+&lt;td&gt;Main microcontroller&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;ST7735S TFT Display (1.44")&lt;/td&gt;
+&lt;td&gt;Graphical interface&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Tactile Buttons&lt;/td&gt;
+&lt;td&gt;User input&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;BME280&lt;/td&gt;
+&lt;td&gt;Environmental sensing&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Battery&lt;/td&gt;
+&lt;td&gt;Portable power supply&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Protoboard&lt;/td&gt;
+&lt;td&gt;Hardware prototyping&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;h2&gt;Technology Stack&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Language:&lt;/strong&gt; C&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Microcontroller:&lt;/strong&gt; ESP32-C3 (RISC-V)&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Framework:&lt;/strong&gt; ESP-IDF&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Development Environment:&lt;/strong&gt; ExpressIF IDE&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Development Roadmap&lt;/h2&gt;
+&lt;p&gt;The project follows a milestone-based development process:&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;Milestone&lt;/th&gt;
+&lt;th&gt;Description&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;0&lt;/td&gt;
+&lt;td&gt;Hardware preparation and development environment&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;1&lt;/td&gt;
+&lt;td&gt;Input system&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;2&lt;/td&gt;
+&lt;td&gt;Display and graphics&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;3&lt;/td&gt;
+&lt;td&gt;Virtual pet simulation&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;4&lt;/td&gt;
+&lt;td&gt;Persistence and autonomy&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;5&lt;/td&gt;
+&lt;td&gt;Physical environment integration&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;6&lt;/td&gt;
+&lt;td&gt;Engineering refinement&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;Development is ongoing. Individual milestones are validated through implementation and testing rather than compilation alone.&lt;/p&gt;
+&lt;p&gt;For detailed tasks, learning objectives, and completion criteria, see the &lt;a href="Journal/RoadMap.md"&gt;Development Roadmap&lt;/a&gt;.&lt;/p&gt;
+&lt;h2&gt;Repository Structure&lt;/h2&gt;
+&lt;div class="highlight"&gt;&lt;pre&gt;&lt;span&gt;&lt;/span&gt;&lt;code&gt;PocketPet/
+├── Projects/             # Firmware source code - Code used in milestones
+│   └──            
+│
+├── Journal/
+│   ├── Posts/            # Development journal
+│   └── RoadMap.md        # Project roadmap
+│
+└── README.md
+&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+
+&lt;p&gt;The repository separates firmware implementation from project documentation.&lt;/p&gt;
+&lt;p&gt;The development journal records experiments, technical investigations, implementation decisions, challenges, and lessons learned throughout the project.&lt;/p&gt;
+&lt;h2&gt;Development Approach&lt;/h2&gt;
+&lt;p&gt;The project follows an iterative engineering workflow:&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;&lt;strong&gt;Research:&lt;/strong&gt; Study hardware documentation, datasheets, and relevant technical concepts.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Design:&lt;/strong&gt; Define the implementation strategy and software structure.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Implementation:&lt;/strong&gt; Develop the firmware and hardware interfaces.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Validation:&lt;/strong&gt; Test functionality on the actual hardware.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Review:&lt;/strong&gt; Evaluate implementation decisions, limitations, and possible improvements.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Documentation:&lt;/strong&gt; Record relevant findings and technical decisions.&lt;/li&gt;
+&lt;/ol&gt;
+&lt;h2&gt;Project Philosophy&lt;/h2&gt;
+&lt;p&gt;PocketPet is more than a virtual pet. It is an opportunity to explore the complete development lifecycle of an embedded device.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;The objective is not simply to make the device work, but to understand, design, implement, debug, and optimize the systems that make it work.&lt;/strong&gt;&lt;/p&gt;</content><category term="Project"/><category term="Hardware"/><category term="VirtualPet"/><category term="Project"/></entry><entry><title>Building a Custom GBA Handheld with Raspberry Pi Zero 2W</title><link href="https://non4to.github.io/fgba-project.html" rel="alternate"/><published>2026-05-13T00:00:00+09:00</published><updated>2026-05-13T00:00:00+09:00</updated><author><name>non4to</name></author><id>tag:non4to.github.io,2026-05-13:/fgba-project.html</id><summary type="html">&lt;h1&gt;Custom GBA Handheld&lt;/h1&gt;
 &lt;h3&gt;2026-05-13&lt;/h3&gt;
 &lt;p&gt;&lt;em&gt;Status (updated): Completed — May 30th 2026&lt;/em&gt;&lt;/p&gt;
 &lt;p&gt;I really like handheld stuff! Me and my wife are always in the same ambient doing our stuff. Be it work or our hobbies. You have no idea how many monsters were hunted in monster hunter rise in my OLED …&lt;/p&gt;</summary><content type="html">&lt;h1&gt;Custom GBA Handheld&lt;/h1&gt;
